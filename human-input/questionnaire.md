@@ -38,11 +38,14 @@
 2. better handling of the cold-start problem
 3. Better utilisation of the affinity set
 4. More advanced modeling: 
-    - lightgbm (lambdaMark),
-    - better params search, 
+    - lightgbm (lambdaMark), GRU4REC as stronger baselines
+    - better params search (for example, ALS now is untuned)
     - ensembling between current models & lightgbm as reranker
+    - **LLM-based recommendation**:
+        - for example, Jev with canonical checks and harness for hallunication/grammar checks
+    - however, note that at such small data scale, the algorithms might overfit.
 
-5. weakness of model
+5. **weakness of model**
 1. might overfit as datasize not large
 2. do not consistently beat other baseline candidates
 3. has to adjust to new merchants **using validation data,** as before april, not many new merchants exists. ==> thought process

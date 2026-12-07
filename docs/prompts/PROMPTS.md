@@ -294,3 +294,9 @@ Key lines (verbatim):
 > okay now as the final check: - **run holdout month in may**
 
 **What it steered:** `runner.run_models` (one data load for several models, needed for the one-shot test set), a rehearsal on validation, then the single test run: `scripts/final_test_run.py` → `reports/test_results.md`; `runs/test_run.lock`.
+
+## P36 — Conversation exported; final docs and zip · 2026-12-06
+
+> done. now finally, update docs and gimme a zip. make sure size <=50mb
+
+**What it steered:** conversation export moved to `docs/conversation/`; README and submission checklist updated; submission zip built from the committed files.

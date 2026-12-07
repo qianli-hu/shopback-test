@@ -71,7 +71,7 @@ The "feature store" affinity export is a snapshot from **after** the end of the 
 Tools: Claude Code (Claude Fable/Opus) for building; Codex (`gpt-6.2-sol`) as an independent reviewer. User-level skills used but not in the repo: `recsys-architect`, `dataviz`.
 
 ## 6. Conversation history
-The full Claude Code conversation export is to be added under `docs/conversation/` (`/export`).
+Full Claude Code conversation export: [`docs/conversation/2026-12-06-215225-conversation-history.txt`](docs/conversation/2026-12-06-215225-conversation-history.txt).
 
 ## 7. Known limitations
 - **Production lists for June 2026 are not generated.** The lists in `reports/` are built as of 2026-03-01 from train-period data. Refitting on all history and emitting June lists is the remaining step.
