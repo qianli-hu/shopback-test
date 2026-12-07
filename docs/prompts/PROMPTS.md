@@ -288,3 +288,9 @@ Key lines (verbatim):
 > then let's prepare for the final submission (10 minutes left) 1. i've written down: a. [...]/human-input/questionnaire.md b. also the correction md and the future md are important, make sure you mention them. 2. confirm that all requirements of the instructions.md are met. i think you should write your read.md to address specifically the questions asked in the instructions.
 
 **What it steered:** README rewritten around the brief's requirements; `scripts/make_recommendations.py`; final commit and push.
+
+## P35 — Run the holdout month · 2026-12-06
+
+> okay now as the final check: - **run holdout month in may**
+
+**What it steered:** `runner.run_models` (one data load for several models, needed for the one-shot test set), a rehearsal on validation, then the single test run: `scripts/final_test_run.py` → `reports/test_results.md`; `runs/test_run.lock`.

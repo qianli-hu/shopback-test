@@ -156,3 +156,20 @@ Rules tested (the pick replaces slot 5; `reports/new_merchant_rules_validation.m
 - The slot it takes over (a kNN new-merchant pick) hits about as often as the best single new merchant can (≈ 2%).
 
 **Not adopted.** A single reserved slot can't pay off in a month where new merchants are live for about two weeks and each reaches ≤ 2% of users. A full month of availability is a different regime that the locked test month would show.
+
+## Held-out test month (May 2026): the single final run (P35)
+Full tables: `reports/test_results.md`. Models and settings fixed beforehand; one data load; the test set is now locked.
+
+| | Train folds | Validation (Apr) | **Test (May)** |
+|---|---|---|---|
+| Baseline gate value@5 | 1.203 / 1.078 / 1.131 | 1.082 | **0.974 [0.928, 1.020]** |
+| Baseline Recall@5 (any) | 0.476 / 0.471 / 0.466 | 0.441 | 0.406 [0.389, 0.424] |
+| Gate: baseline − repeat-only | +0.047 / +0.006 / +0.008 | +0.003 | −0.027 [−0.061, +0.011] |
+| Gate: baseline − popularity | +0.506 / +0.444 / +0.464 | +0.490 | +0.468 [+0.428, +0.516] |
+| Gate: with − without exploration slot | 0 (no launches) | −0.002 [−0.024, +0.019] | **+0.019 [+0.000, +0.039]** |
+| Recall on no-history merchants | n/a | 0.076 | 0.205 |
+
+**[VERIFIED]**
+- The ordering held on unseen data: baseline ≈ repeat-only, both far above ALS and popularity. Absolute levels fell again.
+- The baseline is still not better than repeat-only on the gate, and it loses 0.046 recall to it.
+- The exploration slot, designed on April, did not hurt on the independent month and was borderline positive.

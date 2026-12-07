@@ -632,3 +632,12 @@ b. also the correction md and the future md are important, make sure you mention
 2. confirm that all requirements of the instructions.md are met. i think you should write your read.md to address specifically the questions asked in the instructions.
 ````
 
+---
+
+### 2026-12-06T21:50:09-05:00 · session `76ab4f04`
+
+````text
+okay now as the final check:
+- **run holdout month in may**
+````
+

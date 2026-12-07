@@ -57,27 +57,36 @@ def _git_commit() -> str:
         return "uncommitted"
 
 
-def run(make_model: Callable[[], object], cutoff, *, name: str, params: dict | None = None,
-        candidate_rule: str = config.CANDIDATE_RULE, log: bool = True, ks=config.KS, **eval_kwargs) -> Report:
+def run_models(models: dict[str, Callable[[], object]], cutoff, *, params: dict | None = None,
+               candidate_rule: str = config.CANDIDATE_RULE, log: bool = True, ks=config.KS, **eval_kwargs) -> dict[str, Report]:
+    """Evaluate several models on ONE fold from ONE data load (needed for the one-shot test set, D11)."""
     cutoff = as_cutoff(cutoff)
     validate_ks(ks)                                    # preflight: fail before any held-out data is opened
     if candidate_rule not in ("announced", "live"):
         raise ValueError("candidate_rule must be 'announced' or 'live'")
     access = access_for(cutoff)
-    raw = load_all(access=access, unlock=_HELD_OUT_KEY)          # PIT CRITICAL (D11): minimum access
+    raw = load_all(access=access, unlock=_HELD_OUT_KEY)          # PIT CRITICAL (D11): minimum access, loaded once
     snap, truth = build_snapshot(raw, cutoff, candidate_rule)
-    recs, cold = fit_and_recommend(make_model(), raw, snap, max(ks))   # models never get raw data or Truth
-    report = evaluate(recs, snap, truth, cold_list=cold, ks=ks, **eval_kwargs)
+    reports = {}
+    for name, make_model in models.items():
+        recs, cold = fit_and_recommend(make_model(), raw, snap, max(ks))   # models never get raw data or Truth
+        report = evaluate(recs, snap, truth, cold_list=cold, ks=ks, **eval_kwargs)
+        reports[name] = report
+        if log:
+            RUNS_DIR.mkdir(exist_ok=True)
+            head = {rel: report.headline(rel) for rel in config.RELEVANCES}
+            rec = {"utc": datetime.now(timezone.utc).isoformat(timespec="seconds"), "model": name,
+                   "params": params or {}, "cutoff": str(cutoff.date()), "access": access,
+                   "candidate_rule": candidate_rule, "git": _git_commit(),
+                   **{f"{rel}:recall@{config.HEADLINE_K}": [round(h["mean"], 4), round(h["ci_lo"], 4), round(h["ci_hi"], 4)]
+                      for rel, h in head.items()},
+                   **{k: v for k, v in report.diagnostics.items() if k.endswith("n_evaluable")}}
+            with (RUNS_DIR / "run_log.jsonl").open("a") as f:
+                f.write(json.dumps(rec, default=str) + "\n")
+    return reports
 
-    if log:
-        RUNS_DIR.mkdir(exist_ok=True)
-        head = {rel: report.headline(rel) for rel in config.RELEVANCES}
-        rec = {"utc": datetime.now(timezone.utc).isoformat(timespec="seconds"), "model": name,
-               "params": params or {}, "cutoff": str(cutoff.date()), "access": access,
-               "candidate_rule": candidate_rule, "git": _git_commit(),
-               **{f"{rel}:recall@{config.HEADLINE_K}": [round(h["mean"], 4), round(h["ci_lo"], 4), round(h["ci_hi"], 4)]
-                  for rel, h in head.items()},
-               **{k: v for k, v in report.diagnostics.items() if k.endswith("n_evaluable")}}
-        with (RUNS_DIR / "run_log.jsonl").open("a") as f:
-            f.write(json.dumps(rec, default=str) + "\n")
-    return report
+
+def run(make_model: Callable[[], object], cutoff, *, name: str, params: dict | None = None,
+        candidate_rule: str = config.CANDIDATE_RULE, log: bool = True, ks=config.KS, **eval_kwargs) -> Report:
+    return run_models({name: make_model}, cutoff, params=params, candidate_rule=candidate_rule, log=log, ks=ks,
+                      **eval_kwargs)[name]
