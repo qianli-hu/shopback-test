@@ -1,0 +1,33 @@
+"""Per-user ranking metrics with binary relevance (spec §5, D4).
+
+Ranks are 1-based. DCG discount = 1 / log2(rank + 1). IDCG uses min(|R|, K) ideal hits.
+Relevant sets are sets, so duplicate positives cannot double count.
+"""
+from __future__ import annotations
+
+import math
+from typing import Sequence
+
+METRICS = ("recall", "precision", "mrr", "ndcg")   # DECISION D4: HitRate dropped (P14), redundant with recall>0
+
+
+def user_metrics(ranked: Sequence[str], relevant: set[str], k: int) -> dict[str, float]:
+    """Metrics@k for one user. `ranked` must hold unique ids (validated upstream); `relevant` non-empty."""
+    if not relevant:
+        raise ValueError("relevant set is empty: user is not evaluable (D9)")
+    top = list(ranked[:k])
+    hit_ranks = [r for r, m in enumerate(top, start=1) if m in relevant]
+    n_hit = len(hit_ranks)
+    dcg = sum(1.0 / math.log2(r + 1) for r in hit_ranks)
+    idcg = sum(1.0 / math.log2(r + 1) for r in range(1, min(len(relevant), k) + 1))
+    return {
+        "recall": n_hit / len(relevant),
+        "precision": n_hit / k,
+        "mrr": 1.0 / hit_ranks[0] if hit_ranks else 0.0,
+        "ndcg": dcg / idcg,
+    }
+
+
+def recall_ceiling(relevant: set[str], reachable: set[str], k: int) -> float:
+    """Best achievable recall@k when only `reachable` merchants can be recommended."""
+    return min(len(relevant & reachable), k) / len(relevant)
