@@ -57,6 +57,7 @@ The "feature store" affinity export is a snapshot from **after** the end of the 
 
 ## 4. Write-up
 - **[`human-input/questionnaire.md`](human-input/questionnaire.md): the author's answers to the brief's questions.**
+  - *Revised after submission (2026-12-07).* The author ran out of time in the session and tidied this write-up afterwards. Only this file and this note changed; code, model and results are untouched. The as-submitted version is commit `b75e67b`.
 - **[`docs/corrections.md`](docs/corrections.md): what the AI got wrong and the prompt that caught it** (C1–C31). Examples: the leaky affinity table could not be fixed by a row-level cut (C4); a mislabelled confidence interval and wrong figures (C30); building ahead of a decision (C26).
 - **[`docs/future_work.md`](docs/future_work.md): what to do next with more time** (FW1–FW12): distribution-matched validation, cold-start merchants, point-in-time affinity, a learned hybrid/reranker.
 - [`docs/decisions.md`](docs/decisions.md): the decisions the author kept (D1–D25), each with the quote that set it.
