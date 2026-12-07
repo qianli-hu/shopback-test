@@ -160,3 +160,131 @@ Key lines (verbatim):
 > (reason for pevious halt: after 3 rounds of findings, need to deliver to save time)
 
 **What it steered:** C24. All v0.6 review items fixed; no further review rounds; commit and push.
+
+## P17 — Baselines: choose the first algorithm and the order; then the CF retrieval component · 2026-12-06
+
+> **when modeling, do not touch val/holdout data.** And write sufficient test so that you and I know for sure we are not data leaking when modeling
+> 1. let's implement only baselines at this stage. Some candidates a. popularity based b. content-based filtering c. collaboratie filtering
+> 2. do some data exploration and initial modeling first let's decide on which algo to use. which one would you use as the 1st baseline? in what order would you implement and see if there are improvements?
+> after we've decided on algorithms Implement (content-based filtering/ implicit ALS collaborative filtering) as an independent retrieval component using the existing snapshot framework and agreed training split. Return a dataframe with snapshot_date, user_id, merchant_id, cf_score and cf_rank. **Do not modify the evaluation framework or other retrieval components**.
+
+**What it steered:** train-fold prototypes (`reports/baseline_exploration_train_folds.md`); proposed order pending the owner's decision.
+
+## P18 — New-user share; rethinking repeats in modelling/eval · 2026-12-06
+
+> 1. how are we handling user which are missing from history? what pct of users are new?
+> 2. and it is significant to me that **repeat** scores so high --> makes me reflect on our decision to **include** repeatable items during modeling/eval.
+
+**What it steered:** train-fold measurement of new-user share and repeat share. Proposed two-track evaluation (overall vs discovery), pending the owner's decision on D3.
+
+## P19 — Two-track evaluation agreed · 2026-12-06
+
+> C. Two tracks [...] (recommended) ==> yes i'd agree, this is what the data is pointing at.
+
+**What it steered:** C25, D19, D20; ALS retrieval component with an `exclude_known` switch for the discovery track.
+
+## P20 — Stop: agree on the baseline algorithm and order first · 2026-12-06
+
+> so I'm running a quick grid check ==> no need to expand, let's first nail down the baseline algorithm and implmentation order first.
+
+**What it steered:** C26. Grid stopped, ALS draft parked, decision requested.
+
+## P21 — Repeat must stay in the lineage; precise definitions; two-track, stratified train-fold comparison · 2026-12-06
+
+> 1. we should not drop the top-k interacted-with completely right? why does your above lineage fail to mention that?
+> 2. are we tracking 2 eval tracks? one involving previous merchants one doesn't?
+> and now, based on this initial discovery: 1. gimme the precise definition on what each method is 2. and how they perform in training (DO NOT include holdout); make sure to report both seen and unseen metrics and different stratified behaviors 3. then analyze each one's strong and weakness points.
+
+**What it steered:** C27 (repeat restored as a first-class baseline/component); `reports/baseline_comparison_train_folds.md`.
+
+## P22 — Reminder to record redirections · 2026-12-06
+
+> just a reminder: are you recording my redirections to the designated .md?
+
+**What it steered:** confirmed the three logs (raw hook log, curated PROMPTS.md, corrections.md) and caught up the entries.
+
+## P23 — Repeat window; ALS matrix entries; a blended eval lane weighting discoveries · 2026-12-06
+
+> 1. Repeat │ u's event count on m ==》 would it help if we also use sliding window of 90 days?
+> 2. CF ALS --> gimme details. what are the entries for this matrix (is that what you mean by tuning?) there can be many rules, and implicit/explicit or score based.
+> 3. [...] can we create **another eval lane,** that blends the repeated item hits and the new discoveries for the eval? for example, we give the new discoveries higher score?
+
+**What it steered:** repeat window test (all-time history wins); a proposed value-weighted lane; the normalised variant rejected; break-even w ≈ 3 (`scripts/blended_lane_train_folds.py`, report §P23). Pending: owner's decision on adding the lane to the evaluator.
+
+## P24 — Add the blended lane; w = 3; blended lane as the gate, others as monitors; which baseline? · 2026-12-06
+
+> - yes add it.
+> then now let's re-eval using all this comprehensive eval framework. Let's record this decision:  once a new-merchant engagement is worth about 3× a repeat.
+> - i'd put this blended eval lane as priority gates, with other lanes as monitors. what do you think?
+> - then let's also think about under this eval, what should be our baseline be?
+
+**What it steered:** D21 (w = 3, gate + monitors), C28, the evaluator's blended lane (`metrics.blended_value`, `Report.gate()`), the full re-evaluation on train folds, and the D22 proposal (repeat as the gate baseline).
+
+## P25 — Implement the baseline (repeat-3 + item-kNN-new-2), record why, tests, notebook · 2026-12-06
+
+> okay now let's implement this into code. 1. use  Repeat top-3 + item-kNN top-2 new as our baseline 2. and record the comparisons so later we know why we have chosen such a model 3. write test cases to cover edge cases,  PIT checks are a must. 4. then gimme an interactive notebok so i can run this model and test myself. **refer to the release standard** in [...] INSTRUCTIONS.md. 5. gimme the test run insutructions and gimme the core functions to check.
+
+**What it steered:** C29, D22; `models/components.py`, `models/baseline.py`, `tests/test_baseline.py` (24 tests), `docs/design/baseline_selection.md`, `notebooks/02_baseline_model.ipynb`.
+
+## P26 — Keep 3; Codex review of the eval setup, criteria and reported results; eval run in the notebook · 2026-12-06
+
+> let's keep 3. no need to overtune.
+> now let's consolidate and **ask for codex review** in this round of review focus on this question: - is the eval framework properly setup? do our criteria make sense? - are the eval results correctly represented? - also add the eval run into the notebook so i can inspect myself
+
+**What it steered:** D23; notebook §6b (full evaluation run); Codex review `docs/reviews/codex_review_eval_results_v1.md`.
+
+## P27 — Would embeddings (BGE) + vector similarity help content-based filtering? · 2026-12-06
+
+> one question on content-based filtering. have you considered embedding and do vector similarity search for top-K? for example, use some BGE based model for category and then based on click/purchase (as weights), find the most similar / or unseen similar categories?
+> check if this helps with content-based filtering.
+
+**What it steered:** a train-fold test of hard vs BGE vs data-learned category similarity (`scripts/cbf_embedding_check_train_folds.py`). Result: small lift, still far below popularity on discovery, because category does not predict which new merchant a user tries. FW12.
+
+## P28 — Normalised monitor: yes; confirm the baseline is correct; take it to validation (April) · 2026-12-06
+
+> it as a monitor? ==> yes
+> and on your pass rule questions, before that let's confirm: 1. we have setup the baseline model correct? 2. if so, let's take this baseline model into validation (april, correct?) to see if the metrics hold.
+
+**What it steered:**
+- D24 (normalised monitor).
+- An independent plain-Python re-derivation of the lists (`tests/test_baseline_reference.py`, 200/200 users match).
+- **First validation exposure**: `scripts/validate_baseline.py` → `reports/validation_baseline.md`, logged in `runs/run_log.jsonl`. Nothing was tuned on it.
+
+## P29 — Validation-month comparison: baseline vs popularity, content-based, ALS (raw); comprehensive + discovery-only · 2026-12-06
+
+> now gimme comprehensive results for this model compare against popularity only, Content-based, collaborative (ALS driven) with raw no tune in the vaidation month. for metrics, i need the comprehensive metrics (consider both appearing + new discoveries) and discoveries only metrics.
+
+**What it steered:** `scripts/validate_model_comparison.py` → `reports/validation_model_comparison.md` (logged validation runs; no tuning).
+
+## P30 — Cold merchants need a backfill method · 2026-12-06
+
+> [...] The baseline's recall on those is 0.000 [...] ==> i think it means that **we need to backfill those merchants using other method right?**
+
+**What it steered:** agreed. Every model scores 0.000 on merchants with no history, so backfill options were proposed (FW7 updated). Nothing built yet.
+
+## P31 — Try embeddings (BGE) + attribute neighbours to backfill no-history merchants · 2026-12-06
+
+> why dont we use embedding (bge for example) for all merchants, and use content-based filtering or neighbors by attributes or cashback to capture which merchants are relevant? yes this will be out of fold but let us try it.
+
+**What it steered:** `scripts/embed_merchants_bge.py`, `scripts/cold_merchant_backfill_validation.py` → `reports/cold_merchant_backfill_validation.md`. Result: no variant improved the gate; exploratory (designed and judged on validation).
+
+## P32 — Rule-based surfacing of new merchants: what do they have in common? design a rule · 2026-12-06
+
+> another idea we can try: - use a rule-based model to surface those new merchants. what do they have in common (in the validation month showing up in a user's real GT top-5?) do they have higher cash backs? do they names/descriptions? design a rule to make this work.
+
+**What it steered:**
+- Owner-authorised direct read of April outcomes (`scripts/new_merchant_analysis_validation.py`, logged).
+- Launch-date and activity rules tested through the runner (`scripts/new_merchant_rules_validation.py` → `reports/new_merchant_rules_validation.md`).
+- Best rule: gate −0.002 [−0.024, +0.019] vs baseline. Not adopted.
+
+## P33 — Adopt the exploration slot so new merchants don't go dark · 2026-12-06
+
+> Earliest-launching new merchant, active users only (3+ events in the last 30 days) ==> reason: i dont want the new merchants to go **completely dark.** the purpose for a real RecSys is to perform well, but **we need new data point to improve for later iterations.** - document this change. - make necessary code adjustments. - adjust notebook so i can run the new baseline model again.
+
+**What it steered:** C31, D25; `models/baseline.py` (exploration slot, `baseline_model()`), `tests/test_exploration_slot.py` (12 tests), notebook §4b, `reports/validation_baseline.md` re-run.
+
+## P34 — Prepare the final submission · 2026-12-06
+
+> then let's prepare for the final submission (10 minutes left) 1. i've written down: a. [...]/human-input/questionnaire.md b. also the correction md and the future md are important, make sure you mention them. 2. confirm that all requirements of the instructions.md are met. i think you should write your read.md to address specifically the questions asked in the instructions.
+
+**What it steered:** README rewritten around the brief's requirements; `scripts/make_recommendations.py`; final commit and push.

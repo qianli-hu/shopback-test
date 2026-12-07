@@ -25,7 +25,8 @@ Gimme small synthetic examples with manually verified expected outputs. Explicit
 
 (Later)Highlight the exact lines enforcing temporal correctness using comments marked PIT CRITICAL.
 
-# **AI setup**
+# **AI and repo setup**
+- clean folder with zip, git setup: https://github.com/qianli-hu/shopback-test
 - we are using herdr and you should, based on the 1st inspection, create a necessary claude.md to bound your decision rules. 
 - used mostly 5.5 medium for fast speed. however, for
     - initial plannning and code base check
@@ -36,18 +37,39 @@ Gimme small synthetic examples with manually verified expected outputs. Explicit
 
 
 # modeling baselines
+Note:
+**when modeling, do not touch val/holdout data.** And write sufficient test so that you and I know for sure we are not data leaking when modeling 
 
-1. let's implement only baselines at this stage. 
-a. popularity based
+1. let's implement only baselines at this stage. Some candidates
+a. popularity based 
 b. content-based filtering
 c. collaboratie filtering
+2. do some data exploration and initial modeling
+first let's decide on which algo to use. which one would you use as the 1st baseline?
+in what order would you implement and see if there are improvements?
+
+after we've decided on algorithms
+
+Implement (content-based filtering/ implicit ALS collaborative filtering) as an independent retrieval component using the existing snapshot framework and agreed training split.
+Return a dataframe with snapshot_date, user_id, merchant_id, cf_score and cf_rank.
+**Do not modify the evaluation framework or other retrieval components**.
+Include a usage example, representative output records, runtime statistics and cold-start handling in a notebook.
+
+Explain the five most important implementation decisions and identify the relevant file names and line numbers
 
 
-
-
-# b4 submission (final check)
-- verify all required docs and turned in 
+# b4 submission (final check):verify all required docs and turned in 
 - AI environment setup
-    - herdr
+    - herdr for CLI intergration
     - codex and claude cross review
-    - reason for short customized claude.md/agent.md --> I feel with the advancement of AI, claude & agent.md should be kept brief.
+    - customized claude.md/agent.md after some data exploaration for relevancy
+    - modeling choice (noted in AI setup)
+- prmopts
+    - important decisions
+a. metrics
+b. usage of affinity table 
+c. scope creep so Human-in-Loop
+d. HitRate dropped as metrics as it is fully covered
+e. lanes of eval during data exploration
+i. please find other details at 
+- (at least make a note) before releasing, fix pyproject and uvlock files for **reproducibility**

@@ -14,6 +14,8 @@ DATA_END = pd.Timestamp("2026-06-01")            # exclusive: last event is 2026
 # ---- prediction task ---------------------------------------------------------------------------
 HORIZON = pd.DateOffset(months=1)                # DECISION D1: one calendar month
 KS = (1, 3, 5, 10)                               # DECISION D4: K values reported
+BLEND_WEIGHTS = (1, 2, 3, 5)                     # DECISION D21: discovery weights reported (sensitivity)
+BLEND_W = 3                                      # DECISION D21: a new-merchant hit is worth 3x a repeat hit (gate)
 HEADLINE_K = 5                                   # DECISION D4: product constraint (top-5)
 K_MAX = max(KS)                                  # models must return this many per user
 RELEVANCES = ("any", "order")                    # DECISION D8: (a) any interaction = headline, (b1) order
@@ -43,6 +45,11 @@ ALLOW_REPEAT_MERCHANTS = True  # DECISION D3 (provisional, revisit: FW5). False 
 
 # ---- supervised training rows (DECISION D13, D15) ---------------------------------------------
 MAX_FEATURE_LOOKBACK_DAYS = 90  # longest feature window; earliest training origin = first month fully covered
+
+# ---- exploration slot for new merchants (DECISION D25) -------------------------------------------
+EXPLORE_RANK = 5                 # the new merchant takes this position in the list
+EXPLORE_ACTIVE_WINDOW_DAYS = 30  # "active user" = at least EXPLORE_MIN_EVENTS events in this window before the cutoff
+EXPLORE_MIN_EVENTS = 3
 
 # ---- segments (DECISION D12) ---------------------------------------------------------------------
 VALUE_WINDOW_DAYS = 90

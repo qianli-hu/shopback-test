@@ -17,6 +17,7 @@ dev = [
     "nbformat>=5.9",
     "ipykernel>=6.0",
     "pytest>=9.2.0",
+    "tabulate>=0.10.0",
 ]
 
 [build-system]

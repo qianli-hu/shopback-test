@@ -141,3 +141,10 @@ def test_oracle_hits_the_ceiling_and_beats_random(raw):  # spec §9.5
     assert np.allclose(pu["recall"], pu["ceiling"])
     cmp = paired_compare(reps["oracle"], reps["random"], k=5)
     assert cmp["delta"] >= 0 and cmp["n_users"] == 2
+
+
+def test_blended_lane_in_report(raw):  # D21
+    rep = _eval(raw)
+    # any: U1 hits M2 (seen, 1) ; U2 hits M6 (unseen, 3) + M2 (seen, 1) -> mean (1 + 4) / 2
+    assert rep.gate("any")["mean"] == pytest.approx(2.5)
+    assert rep.headline("any", "value_w1")["mean"] == pytest.approx(1.5)

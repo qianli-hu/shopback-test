@@ -344,3 +344,291 @@ The commit and push belong to the session in your pasted log. That session's ear
 </pasted_content id="5b1f">
 ````
 
+---
+
+### 2026-12-06T20:31:29-05:00 · session `76ab4f04`
+
+````text
+
+
+<pasted_content id="5b1f">
+
+# modeling baselines
+Note:
+**when modeling, do not touch val/holdout data.** And write sufficient test so that you and I know for sure we are not data leaking when modeling 
+
+1. let's implement only baselines at this stage. Some candidates
+a. popularity based 
+b. content-based filtering
+c. collaboratie filtering
+2. do some data exploration and initial modeling
+first let's decide on which algo to use. which one would you use as the 1st baseline?
+in what order would you implement and see if there are improvements?
+
+after we've decided on algorithms
+
+Implement (content-based filtering/ implicit ALS collaborative filtering) as an independent retrieval component using the existing snapshot framework and agreed training split.
+Return a dataframe with snapshot_date, user_id, merchant_id, cf_score and cf_rank.
+**Do not modify the evaluation framework or other retrieval components**.
+Include a usage example, representative output records, runtime statistics and cold-start handling in a notebook.
+
+Explain the five most important implementation decisions and identify the relevant file names and line numbers
+</pasted_content id="5b1f">
+
+````
+
+---
+
+### 2026-12-06T20:35:46-05:00 · session `76ab4f04`
+
+````text
+1. how are we handling user which are missing from history? what pct of users are new?
+2. and it is significant to me that **repeat** scores so high --> makes me reflect on our decision to **include** repeatable items during modeling/eval.
+````
+
+---
+
+### 2026-12-06T20:38:29-05:00 · session `76ab4f04`
+
+````text
+ C. Two tracks      │                      │ Two headlines: overall (bar =       │              │                                                         │
+│ (recommended) ==> yes i'd agree, this is what the data is pointing at.
+````
+
+---
+
+### 2026-12-06T20:41:56-05:00 · session `76ab4f04`
+
+````text
+so I'm running a quick grid check ==> no need to expand, let's first nail down the baseline algorithm and implmentation order first.
+````
+
+---
+
+### 2026-12-06T20:47:12-05:00 · session `76ab4f04`
+
+````text
+1. we should not drop the top-k interacted-with completely right? why does your above lineage fail to mention that?
+2. are we tracking 2 eval tracks? one involving previous merchants one doesn't?
+
+and now, based on this initial discovery:
+
+1. gimme the precise definition on what each method is
+2. and how they perform in training (DO NOT include holdout); make sure to report both seen and unseen metrics and different stratified behaviors
+3. then analyze each one's strong and weakness points.
+````
+
+---
+
+### 2026-12-06T20:47:56-05:00 · session `76ab4f04`
+
+````text
+just a reminder: are you recording my redirections to the designated .md?
+````
+
+---
+
+### 2026-12-06T20:52:58-05:00 · session `76ab4f04`
+
+````text
+1.  Repeat                   │ u's event count on m ==》 would it help if we also use sliding window of 90 days?
+2. CF ALS --> gimme details. what are the entries for this matrix (is that what you mean by tuning?)
+there can be many rules, and implicit/explicit or score based. 
+3. now let's sit back and read the intial results:
+
+- the thing about repeat is that it is really good capturing repeated activity. 
+- so how about this? can we create **another eval lane,** that blends the repeated item hits and the new discoveries for the eval? for example, we give the new discoveries higher score?
+````
+
+---
+
+### 2026-12-06T20:57:36-05:00 · session `76ab4f04`
+
+````text
+- yes add it. 
+
+then now let's re-eval using all this comprehensive eval framework. Let's record this decision:  once a new-merchant engagement is worth about 3× a repeat.
+priorities:
+- i'd put this blended eval lane as priority gates, with other lanes as monitors. what do you think?
+
+- then let's also think about under this eval, what should be our baseline be?
+````
+
+---
+
+### 2026-12-06T21:05:49-05:00 · session `76ab4f04`
+
+````text
+(model switched for better accuracy)
+- okay now let's implement this into code. 
+1. use  Repeat top-3 + item-kNN top-2 new as our baseline
+2. and record the comparisons so later we know why we have chosen such a model
+3. write test cases to cover edge cases,  PIT checks are a must. 
+4. then gimme an interactive notebok so i can run this model and test myself. **refer to the release standard** in /Users/qianlihu/Documents/projects/shopback/docs/INSTRUCTIONS.md.
+5. gimme the test run insutructions and gimme the core functions to check.
+````
+
+---
+
+### 2026-12-06T21:15:21-05:00 · session `76ab4f04`
+
+````text
+let's keep 3. no need to overtune. 
+
+now let's consolidate and **ask for codex review** in this round of review focus on this question:
+- is the eval framework properly setup? do our criteria make sense?
+- are the eval results correctly represented?
+- also add the eval run into the notebook so i can inspect myself
+````
+
+---
+
+### 2026-12-06T21:18:17-05:00 · session `76ab4f04`
+
+````text
+<task-notification>
+<task-id>bi7is27pi</task-id>
+<tool-use-id>toolu_01W6HcHDzyu5ece5VodrrFxA</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-qianlihu-Documents-projects-shopback/76ab4f04-cb6a-4d3b-9ae9-8acb5bf8ed2d/tasks/bi7is27pi.output</output-file>
+<status>completed</status>
+<summary>Background command "Run tests, then the focused Codex review of eval setup, criteria and reported results" completed (exit code 0)</summary>
+</task-notification>
+````
+
+---
+
+### 2026-12-06T21:19:13-05:00 · session `76ab4f04`
+
+````text
+<pasted_content id="5b1f">
+
+    The content-based method here is a throwaway prototype in scripts/explore_baselines_train_folds.py, not a shipped model. It uses only one piece of merchant content, the category.
+
+    How it scores, for one user at one cutoff:
+    1. User profile: count the user's events before the cutoff in each of the 6 categories and turn the counts into shares.
+    2. Category match: each candidate merchant gets the user's share for that merchant's category.
+    3. Popularity adjustment: multiply by 0.5 + 0.5 × popularity, where popularity is the merchant's 90-day event count scaled so the most popular merchant is 1. A tiny popularity term (0.001 × popularity) is added to break ties.
+
+    So: score(u, m) = share_u(category of m) × (0.5 + 0.5 × pop(m)) + 0.001 × pop(m)
+
+    Example (illustrative numbers, not from the data):
+
+    A user has 10 events before the cutoff: 6 in Fashion, 3 in Food and 1 in Travel. Their profile is Fashion 0.6, Food 0.3, Travel 0.1, and 0 for the other categories.
+
+    ┌──────────┬──────────┬──────────────────┬───────────────────────────────────────┐
+    │ Merchant │ Category │ Popularity (0–1) │                 Score                 │
+    ├──────────┼──────────┼──────────────────┼───────────────────────────────────────┤
+    │ A        │ Fashion  │ 0.2              │ 0.6 × (0.5 + 0.1) = 0.36              │
+    ├──────────┼──────────┼──────────────────┼───────────────────────────────────────┤
+    │ B        │ Fashion  │ 1.0              │ 0.6 × (0.5 + 0.5) = 0.60              │
+    ├──────────┼──────────┼──────────────────┼───────────────────────────────────────┤
+    │ C        │ Food     │ 1.0              │ 0.3 × 1.0 = 0.30                      │
+    ├──────────┼──────────┼──────────────────┼───────────────────────────────────────┤                                                                            ↓
+
+  ↑/↓ to scroll · ⇧←/→ to browse · c to copy · f to fork · x to clear history · Esc to close
+</pasted_content id="5b1f">
+
+ ==> one question on content-based filtering. have you considered embedding and do vector similarity search for top-K? for example, use some BGE based model for category and then based on click/purchase (as weights), find the most similar / or unseen similar categories?
+````
+
+---
+
+### 2026-12-06T21:19:22-05:00 · session `76ab4f04`
+
+````text
+check if this helps with content-based filtering.
+````
+
+---
+
+### 2026-12-06T21:20:28-05:00 · session `76ab4f04`
+
+````text
+<task-notification>
+<task-id>b4k2um5d7</task-id>
+<tool-use-id>toolu_019EdpGC1hB9fT2HRMDa9MGY</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-qianlihu-Documents-projects-shopback/76ab4f04-cb6a-4d3b-9ae9-8acb5bf8ed2d/tasks/b4k2um5d7.output</output-file>
+<status>completed</status>
+<summary>Background command "Find stale figures; make the comparison report per-fold CIs, counts, and label provenance; regenerate" completed (exit code 0)</summary>
+</task-notification>
+````
+
+---
+
+### 2026-12-06T21:23:37-05:00 · session `76ab4f04`
+
+````text
+ it as a monitor? ==> yes
+and on your pass rule questions, before that let's confirm:
+1. we have setup the baseline model correct?
+2. if so, let's take this baseline model into validation (april, correct?) to see if the metrics hold.
+````
+
+---
+
+### 2026-12-06T21:28:24-05:00 · session `76ab4f04`
+
+````text
+now gimme comprehensive results for this model compare against popularity only, Content-based, collaborative (ALS driven) with raw no tune in the vaidation years. for metrics, i need the comprehensive metrics (consider both appearing + new discoveries) and discoveries only metrics.
+````
+
+---
+
+### 2026-12-06T21:28:40-05:00 · session `76ab4f04`
+
+````text
+now gimme comprehensive results for this model compare against popularity only, Content-based, collaborative (ALS driven) with raw no tune in the vaidation month. for metrics, i need the comprehensive metrics (consider both appearing + new discoveries) and discoveries only metrics.
+````
+
+---
+
+### 2026-12-06T21:29:28-05:00 · session `76ab4f04`
+
+````text
+- New merchants explain much of the drop. 321 of April's 4,458 positives (7.2%) were on merchants with no history at the cutoff. The baseline's recall on those is 0.000: it can't recommend a merchant nobody has used yet. That's the gap the EDA predicted. ==> i think it means that **we need to backfill those merchants using other method right?**
+````
+
+---
+
+### 2026-12-06T21:33:28-05:00 · session `76ab4f04`
+
+````text
+why dont we use embedding (bge for example) for all merchants, and use content-based filtering or neighbors by attributes or cashback to capture which merchants are relevant? yes this will be out of fold but let us try it.
+````
+
+---
+
+### 2026-12-06T21:39:14-05:00 · session `76ab4f04`
+
+````text
+another idea we can try:
+- use a rule-based model to surface those new merchants. 
+what do they have in common (in the validation month showing up in a user's real GT top-5?) do they have higher cash backs? do they names/descriptions?
+design a rule to make this work.
+````
+
+---
+
+### 2026-12-06T21:43:16-05:00 · session `76ab4f04`
+
+````text
+Earliest-launching new merchant, active users only (3+ events in the last 30 days) ==> reason: i dont want the new merchants to go **completely dark.** the purpose for a real RecSys is to perform well, but **we need new data point to improve for later iterations.**
+
+- document this change.
+- make necessary code adjustments.
+- adjust notebook so i can run the new baseline model again.
+````
+
+---
+
+### 2026-12-06T21:46:07-05:00 · session `76ab4f04`
+
+````text
+then let's prepare for the final submission (10 minutes left)
+1. i've written down:
+a. /Users/qianlihu/Documents/projects/shopback/human-input/questionnaire.md
+b. also the correction md and the future md are important, make sure you mention them.
+
+2. confirm that all requirements of the instructions.md are met. i think you should write your read.md to address specifically the questions asked in the instructions.
+````
+

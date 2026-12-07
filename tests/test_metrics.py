@@ -45,3 +45,19 @@ def test_user_without_positives_is_not_evaluable():  # D9
 def test_recall_ceiling():
     assert recall_ceiling({"A", "B"}, reachable={"A"}, k=5) == 0.5
     assert recall_ceiling(set("ABCDEFG"), reachable=set("ABCDEFG"), k=5) == pytest.approx(5 / 7)
+
+
+def test_blended_value_hand_example():  # D21: seen hit = 1, unseen hit = w, un-normalised
+    from shopback_rec.metrics import blended_value
+    # list A..E; positives B (seen), C (unseen), F (unseen, not in list) -> hits B and C
+    assert blended_value(L, {"B", "C", "F"}, seen={"B"}, k=5, w=3) == 4.0
+    assert blended_value(L, {"B", "C", "F"}, seen={"B"}, k=5, w=1) == 2.0
+    assert blended_value(L, {"B", "C", "F"}, seen={"B"}, k=2, w=3) == 1.0     # C is at rank 3
+    assert blended_value(L, {"G"}, seen=set(), k=5, w=3) == 0.0
+
+
+def test_blended_value_normalised_hand_example():  # D24 monitor
+    from shopback_rec.metrics import blended_value_normalised
+    # positives B (seen, 1), C (unseen, 3), F (unseen, 3; not listed): got 4 of a best possible 7
+    assert blended_value_normalised(L, {"B", "C", "F"}, seen={"B"}, k=5, w=3) == pytest.approx(4 / 7)
+    assert blended_value_normalised(L, {"B"}, seen={"B"}, k=5, w=3) == 1.0          # w cancels: single-type user

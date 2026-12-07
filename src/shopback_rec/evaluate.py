@@ -13,12 +13,15 @@ import numpy as np
 import pandas as pd
 
 from shopback_rec import config
-from shopback_rec.metrics import METRICS, recall_ceiling, user_metrics
+from shopback_rec.metrics import METRICS, blended_value, blended_value_normalised, recall_ceiling, user_metrics
 from shopback_rec.segments import positive_flags, user_segments
 from shopback_rec.snapshot import Snapshot, Truth
 
 REC_COLUMNS = ("user_id", "merchant_id", "rank")
-SLICE_METRICS = ("recall", "ndcg")
+SLICE_METRICS = ("recall", "ndcg", f"value_w{config.BLEND_W:g}")
+VALUE_METRICS = tuple(f"value_w{w:g}" for w in config.BLEND_WEIGHTS)   # D21 blended lane
+GATE_METRIC = f"value_w{config.BLEND_W:g}"                               # D21: the gate
+NORM_METRIC = f"nvalue_w{config.BLEND_W:g}"                              # D24: normalised monitor
 
 
 class ContractError(ValueError):
@@ -100,6 +103,10 @@ class Report:
     diagnostics: dict = field(default_factory=dict)
     new_arrivals: pd.DataFrame | None = None
 
+    def gate(self, relevance: str = "any", k: int = config.HEADLINE_K) -> dict:
+        """D21 gate: blended value@5 at w = BLEND_W (other metrics are monitors)."""
+        return self.headline(relevance, GATE_METRIC, k)
+
     def headline(self, relevance: str = "any", metric: str = "recall", k: int = config.HEADLINE_K) -> dict:
         s = self.summary
         row = s[(s["relevance"] == relevance) & (s["k"] == k) & (s["metric"] == metric)]
@@ -111,7 +118,8 @@ class Report:
     def table(self, k: int = config.HEADLINE_K) -> pd.DataFrame:
         s = self.summary[self.summary["k"] == k].copy()
         s["value"] = s.apply(lambda r: f"{r['mean']:.3f} [{r['ci_lo']:.3f}, {r['ci_hi']:.3f}]", axis=1)
-        return s.pivot(index="metric", columns="relevance", values="value").reindex(list(METRICS) + ["ceiling"])
+        return s.pivot(index="metric", columns="relevance", values="value").reindex(
+            [GATE_METRIC, NORM_METRIC, *[v for v in VALUE_METRICS if v != GATE_METRIC], *METRICS, "ceiling"])
 
 
 # ---- evaluate ------------------------------------------------------------------------------------
@@ -138,17 +146,21 @@ def evaluate(recs: pd.DataFrame, snap: Snapshot, truth: Truth, *, cold_list: pd.
     # per-user metrics: evaluable = roster users with >= 1 positive (D9, D17); new arrivals scored separately
     rows = []
     relevant = {}
+    seen_by_user = snap.history.groupby("user_id")["merchant_id"].agg(set).to_dict()
     for rel in relevances:
         relevant[rel] = {u: s for u, s in truth.relevant(rel).items() if u in roster}
         for u, r_u in relevant[rel].items():
             for k in ks:
+                seen = seen_by_user.get(u, set())
                 rows.append({"user_id": u, "relevance": rel, "k": k, **user_metrics(lists[u], r_u, k),
-                             "ceiling": recall_ceiling(r_u, cand, k)})
-    per_user = pd.DataFrame(rows, columns=["user_id", "relevance", "k", *METRICS, "ceiling"])
+                             "ceiling": recall_ceiling(r_u, cand, k),
+                             **{f"value_w{w:g}": blended_value(lists[u], r_u, seen, k, w) for w in config.BLEND_WEIGHTS},
+                             NORM_METRIC: blended_value_normalised(lists[u], r_u, seen, k, config.BLEND_W)})
+    per_user = pd.DataFrame(rows, columns=["user_id", "relevance", "k", *METRICS, "ceiling", *VALUE_METRICS, NORM_METRIC])
 
     summary_rows = []
     for (rel, k), g in per_user.groupby(["relevance", "k"], sort=False):
-        for metric in (*METRICS, "ceiling"):
+        for metric in (*METRICS, "ceiling", *VALUE_METRICS, NORM_METRIC):
             v = g[metric].to_numpy(dtype=float)
             lo, hi = _boot_ci(v, rng, n_boot)
             summary_rows.append({"relevance": rel, "k": k, "metric": metric, "mean": v.mean(),

@@ -1,0 +1,80 @@
+"""Validation run of the fixed baseline (P28): cutoff 2026-04-01, outcomes = April 2026.
+
+Goes through runner.run, the only path allowed to open validation data (D11); every run is logged in
+runs/run_log.jsonl. The exploration slot (D25) was designed from April outcomes, so April is not an independent check of it.
+Train folds are re-run through the same path for a side-by-side. Writes reports/validation_baseline.md.
+"""
+import pandas as pd
+
+from shopback_rec import config
+from shopback_rec.data import REPO_ROOT
+from shopback_rec.evaluate import GATE_METRIC, NORM_METRIC, paired_compare
+from shopback_rec.models.baseline import PopularityRecommender, RepeatKnnBaseline, baseline_model
+from shopback_rec.runner import run
+
+MODELS = {"BASELINE (repeat3 + kNN-new + exploration slot)": baseline_model,
+          "previous baseline (no exploration slot)": lambda: RepeatKnnBaseline(n_repeat=3),
+          "repeat only (popularity fill)": lambda: RepeatKnnBaseline(n_repeat=5, new_source="popularity"),
+          "popularity": PopularityRecommender}
+FOLDS = {**{str(c.date()): "train" for c in config.TRAIN_CUTOFFS}, str(config.VAL_CUTOFF.date()): "VALIDATION"}
+
+
+def ci(h):
+    return f"{h['mean']:.3f} [{h['ci_lo']:.3f}, {h['ci_hi']:.3f}]"
+
+
+rows, paired, counts, slices = [], [], [], []
+for cutoff, role in FOLDS.items():
+    reps = {name: run(make, cutoff, name=name, params={"purpose": "validate_baseline"}, log=(role == "VALIDATION"))
+            for name, make in MODELS.items()}
+    for name, r in reps.items():
+        sl = r.slices.query("relevance == 'any' and dimension == 'positive_type'").set_index("segment")
+        d = r.diagnostics
+        rows.append({"fold": f"{cutoff} ({role})", "model": name, "GATE value@5 w=3": ci(r.gate()),
+                     "normalised value (monitor)": ci(r.headline("any", NORM_METRIC)),
+                     "value w=2": round(r.headline("any", "value_w2")["mean"], 3),
+                     "value w=5": round(r.headline("any", "value_w5")["mean"], 3),
+                     "Recall@5 any": ci(r.headline("any")), "Recall@5 order": ci(r.headline("order")),
+                     "NDCG@5": round(r.headline("any", "ndcg")["mean"], 3),
+                     "seen recall": round(sl.loc["repeat", "mean"], 3), "new recall": round(sl.loc["discovery", "mean"], 3),
+                     "zero-hit users": round(d["any:zero_hit_share@5"], 3)})
+        if name.startswith("BASELINE"):
+            cm = sl.loc["cold_merchant"]
+            counts.append({"fold": f"{cutoff} ({role})", "users known at cutoff": d["n_roster"],
+                           "share of top-5 slots on no-history merchants": round(d["cold_merchant_slot_share@5"], 3),
+                           "evaluable (any)": d["any:n_evaluable"], "evaluable (order)": d["order:n_evaluable"],
+                           "new arrivals": d["n_new_arrivals"], "candidate merchants": d["n_candidates"],
+                           "positives (any)": d["any:n_positives"],
+                           "positives on merchants with no history at cutoff": int(cm["n_positives"]),
+                           "recall on those": round(cm["mean"], 3) if cm["n_users"] else "n/a",
+                           "repeat share of hits": round(d["any:repeat_hit_share@5"], 3)})
+            for dim in ("activity", "value"):
+                g = r.slices.query("relevance == 'any' and dimension == @dim and metric == @GATE_METRIC")
+                slices += [{"fold": f"{cutoff} ({role})", "segment": f"{dim}: {s}", "gate": round(m, 3), "n": n}
+                           for s, m, n in zip(g["segment"], g["mean"], g["n_users"])]
+    base = reps["BASELINE (repeat3 + kNN-new + exploration slot)"]
+    for other in ("previous baseline (no exploration slot)", "repeat only (popularity fill)", "popularity"):
+        for metric, label in ((GATE_METRIC, "gate"), ("recall", "Recall@5")):
+            pc = paired_compare(base, reps[other], metric=metric)
+            paired.append({"fold": f"{cutoff} ({role})", "comparison": f"baseline − {other}", "metric": label,
+                           "delta [95% CI]": f"{pc['delta']:+.3f} [{pc['ci_lo']:+.3f}, {pc['ci_hi']:+.3f}]"})
+        pc = paired_compare(base, reps[other], relevance="order", metric="recall")
+        paired.append({"fold": f"{cutoff} ({role})", "comparison": f"baseline − {other}", "metric": "Recall@5 order",
+                       "delta [95% CI]": f"{pc['delta']:+.3f} [{pc['ci_lo']:+.3f}, {pc['ci_hi']:+.3f}]"})
+
+main = pd.DataFrame(rows).set_index(["model", "fold"]).sort_index(level=0, sort_remaining=False)
+pair = pd.DataFrame(paired).pivot(index=["comparison", "metric"], columns="fold", values="delta [95% CI]")
+cnt = pd.DataFrame(counts).set_index("fold").T
+seg = pd.DataFrame(slices).pivot(index="segment", columns="fold", values="gate")
+
+out = REPO_ROOT / "reports" / "validation_baseline.md"
+out.write_text(
+    "# Baseline on validation (April 2026) next to the train folds\n\n"
+    "_Generated by `scripts/validate_baseline.py` through the logged runner. Configuration fixed beforehand (D22, D23); "
+    "the exploration slot (D25) was designed on April, so April is not an independent check of it. Intervals are 95% bootstrap CIs over that fold's users._\n\n"
+    "## Gate and monitors\n\n" + main.to_markdown() +
+    "\n\n## Paired differences (same users, same fold)\n\n" + pair.to_markdown() +
+    "\n\n## Who is evaluated, and merchants with no history\n\n" + cnt.to_markdown() +
+    "\n\n## Baseline gate by segment\n\n" + seg.to_markdown() + "\n")
+pd.set_option("display.width", 250)
+print(main.to_string()); print(pair.to_string()); print(cnt.to_string()); print(seg.to_string())
